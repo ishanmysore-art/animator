@@ -1,0 +1,420 @@
+/* All styling for the Animator app. Its code only attaches class names. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+/* Phones enlarge text they judge too small, which would enlarge the editor's
+   code but not its line numbers, misaligning them. Keep every size as set. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* ── Layout: two columns ─────────────────────────────────────────────────── */
+
+.app {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  background: #1a1a2e;
+  color: #d4c5a0;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
+/* Left column: the code editor. */
+.code-col {
+  /* --code-w is set by dragging the divider (layout_ffi.mjs). */
+  width: var(--code-w, 42%);
+  min-width: 240px;
+  max-width: 75%;
+  flex-shrink: 0;
+  display: flex;
+  background: #0f0f1e;
+}
+
+/* The divider between the code and the animation, which resizes the code panel. */
+.splitter {
+  flex: 0 0 7px;
+  cursor: col-resize;
+  background: #1a1a3e;
+  border-left: 1px solid #3a3a5e;
+  border-right: 1px solid #3a3a5e;
+  touch-action: none;
+  position: relative;
+}
+.splitter::after {
+  /* A grip in the middle of the divider. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+  background: #5a5a9a;
+}
+.splitter:hover, .splitter.dragging, .splitter:focus-visible { background: #2e2e5e; outline: none; }
+.app.code-hidden .splitter { display: none; }
+
+/* The code column stays in the DOM when collapsed, so CodeMirror keeps its
+   state; hiding it gives the right column the full width. */
+.app.code-hidden .code-col { display: none; }
+
+/* A window too narrow for both columns side by side (the code column needs
+   320px, which would leave the animation almost none) stacks them instead: the
+   code on top and the animation below, each with the full width. */
+@media (max-width: 760px) {
+  .app { flex-direction: column; }
+  .code-col {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    /* --code-h is set by dragging the divider; by default the code gets less
+       than a third, leaving most of the height to the animation. */
+    height: var(--code-h, 28%);
+  }
+  .splitter {
+    flex: 0 0 12px;
+    cursor: row-resize;
+    border: none;
+    border-top: 1px solid #3a3a5e;
+    border-bottom: 1px solid #3a3a5e;
+  }
+  .splitter::after { width: 36px; height: 3px; }
+}
+
+/* A small emoji button (the code pane's collapse toggle, and the playback
+   controls once they exist). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2a2a4a;
+  color: #d4c5a0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 5px 8px;
+}
+.icon-btn:hover { background: #3a3a5e; }
+
+/* ── Code panel (left column) ───────────────────────────────────────────── */
+
+.code-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #1a1a3e;
+  border-bottom: 1px solid #3a3a5e;
+}
+.code-title {
+  color: #e8d8b0;
+  font-family: 'Georgia', serif;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+/* The menu of drawings, which titles the code panel. */
+.drawing-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+  padding: 3px 8px;
+  background: #0d0d1a;
+  color: #e8d8b0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  font-family: 'Georgia', serif;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.drawing-select:hover { border-color: #6a6aaa; }
+.drawing-select:focus-visible { outline: 1px solid #8a8aca; }
+
+/* Wrapper holding the editor. */
+.code-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+}
+/* CodeMirror mount node: grows to fill the panel. */
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: #0d0d1a;
+}
+.code-editor .cm-editor { width: 100%; height: 100%; }
+
+/* Collapsible reference of the built-ins available to draw functions. */
+.reference {
+  margin: 8px 14px 0;
+  border: 1px solid #3a3a5e;
+  border-radius: 4px;
+  background: #0d0d1a;
+  overflow: hidden;
+}
+.reference-summary {
+  padding: 6px 12px;
+  cursor: pointer;
+  color: #b8a888;
+  font-family: monospace;
+  font-size: 12px;
+  user-select: none;
+}
+.reference-summary:hover { color: #e8d8b0; }
+.reference-body {
+  padding: 4px 12px 10px;
+  border-top: 1px solid #3a3a5e;
+}
+.reference-group { margin-top: 8px; }
+.reference-group-title {
+  color: #8a8aca;
+  font-family: monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.reference-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 1px 0;
+}
+.reference-sig {
+  color: #89ddff;
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre;
+}
+.reference-desc { color: #6a7a8a; font-size: 11px; }
+
+/* ── Animation column (right): a toolbar above the animation area ──────── */
+
+.anim-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The row of animation controls, styled to line up with the code header. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 14px;
+  min-height: 45px;
+  background: #1a1a3e;
+  border-bottom: 1px solid #3a3a5e;
+}
+
+/* Controls that stay together when the toolbar wraps: the play/pause and restart
+   buttons, and the speed slider with its 1× button. */
+.playback { display: flex; gap: 6px; }
+.control-group { display: flex; align-items: center; gap: 8px; }
+.toolbar .icon-btn { min-width: 30px; font-family: system-ui, sans-serif; }
+
+/* A button for a setting that is on or off (Resonance, its sound and overlay). */
+.icon-btn.toggle { color: #9a9ab8; }
+.icon-btn.toggle.on {
+  color: #f3e7c4;
+  background: #33335a;
+  border-color: #8a8aca;
+  box-shadow: 0 0 10px rgba(200, 190, 255, 0.25);
+}
+.resonance-toggle { letter-spacing: 0.5px; }
+
+/* Songs sung to the drawing: a row of controls, and the piano when keys are on. */
+.toolbar.song-controls {
+  background: #0f0f28;
+  min-height: 41px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.song-select {
+  max-width: 220px;
+  padding: 3px 6px;
+  background: #0d0d1a;
+  color: #e8d8b0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  font-family: Georgia, serif;
+  font-size: 13px;
+}
+.icon-btn.toggle.record.on {
+  color: #ffd7d0;
+  background: #5a2430;
+  border-color: #c06070;
+  box-shadow: 0 0 10px rgba(255, 120, 130, 0.35);
+}
+.piano {
+  padding: 8px 14px 10px;
+  background: #0f0f28;
+  border-bottom: 1px solid #3a3a5e;
+}
+.piano-keys { position: relative; height: 72px; display: flex; }
+.piano-key {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 0 4px;
+  user-select: none;
+}
+/* Each key shows its note's name, and below it the computer key that plays it. */
+.piano-note { font-family: Georgia, serif; font-size: 9px; letter-spacing: -0.3px; }
+.piano-letter { opacity: 0.6; }
+.piano-key.black .piano-note { font-size: 7px; }
+.piano-key.white {
+  width: 28px;
+  height: 72px;
+  background: linear-gradient(#e9e4d8, #cfc8b8);
+  color: #6a6458;
+  border: 1px solid #3a3a5e;
+  border-radius: 0 0 4px 4px;
+}
+.piano-key.black {
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 44px;
+  background: linear-gradient(#2a2a3a, #12121c);
+  color: #8a8aa8;
+  border: 1px solid #000;
+  border-radius: 0 0 3px 3px;
+  z-index: 1;
+}
+.piano-key.white:active { background: linear-gradient(#f3e7c4, #d8c99a); }
+.piano-key.black:active { background: linear-gradient(#4a4a6a, #2a2a40); }
+
+/* A pair of buttons for one either/or setting (the tuning mode), joined. */
+.segmented { display: flex; }
+.segmented .icon-btn {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.segmented .icon-btn:first-child { border-radius: 4px 0 0 4px; }
+.segmented .icon-btn:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+
+/* Resonance's row under the toolbar: its switch, then its controls or a hint. */
+.toolbar.resonance-bar {
+  background: #121230;
+  min-height: 41px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.resonance-hint {
+  color: #6a6a8a;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+}
+
+/* Resonance's stage: deep black with a faint vignette of light at the center. */
+.canvas-area.resonant {
+  background: radial-gradient(ellipse at center, #0c0c1c 0%, #06060f 55%, #030308 100%);
+}
+
+/* A labelled slider: name, range input, and its current value. */
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b8a888;
+  font-family: monospace;
+  font-size: 12px;
+  user-select: none;
+}
+.control input[type="range"] {
+  width: 120px;
+  accent-color: #8a8aca;
+  cursor: pointer;
+}
+.control-value {
+  min-width: 4.5ch;
+  color: #e8d8b0;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a14;
+  container-type: size;
+}
+
+/* Why the latest code couldn't be drawn, overlaid along the bottom of the
+   animation area while the last working drawing stays on the canvas. */
+.draw-error {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10;
+  max-height: 40%;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid #8a3a3a;
+  border-radius: 4px;
+  background: rgba(40, 12, 16, 0.92);
+  color: #ff9a8a;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* A centred square that fits the (possibly non-square) animation area. Give your
+   <canvas> this class, so that drawings aren't stretched. */
+.canvas {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  transition: opacity 0.2s;
+}
+/* While the code has an error, the canvas still shows the last drawing that
+   worked; dimming it signals that the drawing is out of date. */
+.canvas-area.has-error .canvas { opacity: 0.35; }
+
+
+/* While the code is hidden, the drawing menu sits at the start of the toolbar. */
+.toolbar-drawing .drawing-select { flex: 0 1 auto; width: 180px; font-size: 14px; }
+
+/* Larger labels and buttons in a narrow window (and for fingers). Last in the
+   file, so they override the rules above. */
+@media (max-width: 760px) {
+  .control { font-size: 14px; }
+  .control input[type="range"] { width: 140px; height: 22px; }
+  .resonance-hint { font-size: 13px; }
+  .toolbar .icon-btn { min-width: 36px; min-height: 32px; font-size: 15px; }
+  .drawing-select { font-size: 16px; }
+}
